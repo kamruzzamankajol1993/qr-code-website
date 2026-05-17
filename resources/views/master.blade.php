@@ -199,6 +199,6 @@ $('.rapp-nav-badge').text(res.cart_count).show();
         });
     });
 </script>
-
+@yield('script')
 </body>
 </html>

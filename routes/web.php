@@ -9,6 +9,7 @@ use App\Http\Controllers\FrontController;
 Route::get('/home_page/{table_id}', [FrontController::class, 'index']);
 
 
+Route::post('/submit-review', [App\Http\Controllers\FrontController::class, 'submitReview'])->name('review.submit');
 Route::get('/menu_page/{table_id}', [FrontController::class, 'menu']);
 Route::get('/cart_page/{table_id}', [FrontController::class, 'cart']);
 Route::get('/order_page/{table_id}', [FrontController::class, 'order']);
