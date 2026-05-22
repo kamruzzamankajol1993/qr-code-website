@@ -69,91 +69,136 @@ class FrontController extends Controller
     }
 
     public function cart($table_id)
-    {
-        $decoded_id = $this->decodeTableId($table_id);
-        $cartKey = $this->getCartKey($decoded_id);
-        $cart = Session::get($cartKey, []);
+{
+    $decoded_id = $this->decodeTableId($table_id);
+    $cartKey = $this->getCartKey($decoded_id);
+    $cart = Session::get($cartKey, []);
+
+    $subtotal = 0;
+    foreach ($cart as $item) {
+        $subtotal += $item['price'] * $item['qty'];
+    }
+
+    $taxSetting = DB::table('tax_settings')->first();
+    $vat_rate = $taxSetting->vat_rate ?? 0;
+
+    // সার্ভিস চার্জ শুধু Dine-In এর জন্য (QR অর্ডার সাধারণত Dine-In হয়)
+    $service_charge_rate = $taxSetting->service_charge ?? 0;
+
+    // নতুন লজিক: সার্ভিস চার্জ ও ভ্যাট ক্যালকুলেশন (রাউন্ড ফিগার)
+    $service_amount = round(($subtotal * $service_charge_rate) / 100);
+    $vat_amount = round((($subtotal + $service_amount) * $vat_rate) / 100);
+    $grand_total = round($subtotal + $vat_amount + $service_amount);
+
+    return view('cart', compact('table_id', 'decoded_id', 'cart', 'subtotal', 'vat_rate', 'vat_amount', 'service_charge_rate', 'service_amount', 'grand_total'));
+}
+
+    public function checkout(Request $request)
+{
+    $decoded_id = $this->decodeTableId($request->table_id);
+    $cartKey = $this->getCartKey($decoded_id);
+    $cart = Session::get($cartKey, []);
+
+    if (count($cart) == 0) {
+        return response()->json([
+            'status'  => 'error',
+            'message' => 'Cart is empty!'
+        ]);
+    }
+
+    DB::beginTransaction();
+
+    try {
+        // একই table এ আগে থেকে Pending / pending / QR / QR_Pending order থাকলে
+        // নতুন order submit হবে না
+        $pendingOrQrOrder = Order::where('table_id', $decoded_id)
+            ->where(function ($query) {
+                $query->whereRaw(
+                    "REPLACE(REPLACE(LOWER(TRIM(status)), '-', '_'), ' ', '_') IN (?, ?, ?)",
+                    ['pending', 'qr', 'qr_pending']
+                );
+            })
+            ->lockForUpdate()
+            ->first();
+
+        if ($pendingOrQrOrder) {
+            DB::rollBack();
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'এই টেবিলে আগে থেকেই Pending/QR order আছে। আগের order complete না হওয়া পর্যন্ত নতুন order submit করা যাবে না।'
+            ]);
+        }
 
         $subtotal = 0;
+
         foreach ($cart as $item) {
             $subtotal += $item['price'] * $item['qty'];
         }
 
         $taxSetting = DB::table('tax_settings')->first();
+
         $vat_rate = $taxSetting->vat_rate ?? 0;
         $service_charge_rate = $taxSetting->service_charge ?? 0;
 
-        $vat_amount = ($subtotal * $vat_rate) / 100;
-        $service_amount = ($subtotal * $service_charge_rate) / 100;
+        $service_charge = round(($subtotal * $service_charge_rate) / 100);
+        $tax = round((($subtotal + $service_charge) * $vat_rate) / 100);
+        $grand_total = round($subtotal + $tax + $service_charge);
 
-        $grand_total = $subtotal + $vat_amount + $service_amount;
+        $order = Order::withoutEvents(function () use (
+            $decoded_id,
+            $subtotal,
+            $tax,
+            $service_charge,
+            $grand_total,
+            $request
+        ) {
+            return Order::create([
+                'order_number'   => 'QR-' . time(),
+                'table_id'       => $decoded_id,
+                'order_type'     => 'Dine-In',
+                'subtotal'       => $subtotal,
+                'vat_tax'        => $tax,
+                'service_charge' => $service_charge,
+                'grand_total'    => $grand_total,
+                'due'            => $grand_total,
+                'status'         => 'QR_Pending',
+                'notes'          => $request->notes,
+                'order_time'     => now()
+            ]);
+        });
 
-        return view('cart', compact('table_id', 'decoded_id', 'cart', 'subtotal', 'vat_rate', 'vat_amount', 'service_charge_rate', 'service_amount', 'grand_total'));
-    }
-
-    public function checkout(Request $request)
-    {
-        $decoded_id = $this->decodeTableId($request->table_id);
-        $cartKey = $this->getCartKey($decoded_id);
-        $cart = Session::get($cartKey, []);
-
-        if (count($cart) == 0) {
-            return response()->json(['status' => 'error', 'message' => 'Cart is empty!']);
+        foreach ($cart as $item) {
+            DB::table('order_details')->insert([
+                'order_id'     => $order->id,
+                'product_id'   => $item['food_id'],
+                'product_name' => $item['name'],
+                'quantity'     => $item['qty'],
+                'price'        => $item['price'],
+                'subtotal'     => $item['price'] * $item['qty'],
+                'created_at'   => now(),
+                'updated_at'   => now(),
+            ]);
         }
 
-        DB::beginTransaction();
-        try {
-            $subtotal = 0;
-            foreach ($cart as $item) {
-                $subtotal += $item['price'] * $item['qty'];
-            }
+        Session::forget($cartKey);
 
-            $taxSetting = DB::table('tax_settings')->first();
-            $vat_rate = $taxSetting->vat_rate ?? 0;
-            $service_charge_rate = $taxSetting->service_charge ?? 0;
+        DB::commit();
 
-            $tax = ($subtotal * $vat_rate) / 100;
-            $service_charge = ($subtotal * $service_charge_rate) / 100;
-            $grand_total = $subtotal + $tax + $service_charge;
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Order placed successfully!'
+        ]);
 
-            $order = Order::withoutEvents(function () use ($decoded_id, $subtotal, $tax, $service_charge, $grand_total, $request) {
-                return Order::create([
-                    'order_number' => 'QR-' . time(),
-                    'table_id'     => $decoded_id,
-                    'order_type'   => 'Dine-In',
-                    'subtotal'     => $subtotal,
-                    'vat_tax'      => $tax,
-                    'service_charge'=> $service_charge,
-                    'grand_total'  => $grand_total,
-                    'due'          => $grand_total,
-                    'status'       => 'QR_Pending',
-                    'notes'        => $request->notes,
-                    'order_time'   => now()
-                ]);
-            });
+    } catch (\Exception $e) {
+        DB::rollBack();
 
-            foreach ($cart as $item) {
-                DB::table('order_details')->insert([
-                    'order_id'     => $order->id,
-                    'product_id'   => $item['food_id'],
-                    'product_name' => $item['name'],
-                    'quantity'     => $item['qty'],
-                    'price'        => $item['price'],
-                    'subtotal'     => $item['price'] * $item['qty'],
-                    'created_at'   => now(),
-                    'updated_at'   => now(),
-                ]);
-            }
-
-            Session::forget($cartKey);
-            DB::commit();
-
-            return response()->json(['status' => 'success', 'message' => 'Order placed successfully!']);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()]);
-        }
+        return response()->json([
+            'status'  => 'error',
+            'message' => $e->getMessage()
+        ]);
     }
+}
 
     public function addToCart(Request $request)
     {

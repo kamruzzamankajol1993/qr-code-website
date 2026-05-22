@@ -27,10 +27,10 @@
           </div>
           <div class="rapp-cart-item-info">
             <div class="rapp-cart-item-name">{{ $item['name'] }}</div>
-            <div class="rapp-cart-item-price">৳{{ $item['price'] }} each</div>
+            <div class="rapp-cart-item-price">৳{{ number_format($item['price'], 0) }} each</div>
           </div>
           <div class="rapp-cart-item-right d-flex flex-column align-items-end gap-2">
-            <div class="rapp-cart-item-total">৳{{ $item['price'] * $item['qty'] }}</div>
+            <div class="rapp-cart-item-total">৳{{ number_format($item['price'] * $item['qty'], 0) }}</div>
             <div class="rapp-cart-inline-qty">
               <button class="rapp-cart-q-btn update-qty-btn" data-id="{{ $id }}" data-action="minus" type="button">−</button>
               <span class="rapp-cart-q-num">{{ $item['qty'] }}</span>
@@ -43,26 +43,25 @@
         @endforelse
       </div>
 
-      <div class="rapp-summary-card">
-        <div class="rapp-summary-title">Order Summary</div>
-        <div class="rapp-summary-row">
-          <span>Subtotal</span><span>৳{{ number_format($subtotal, 2) }}</span>
-        </div>
-        <div class="rapp-summary-row">
-          <span>Tax ({{ $vat_rate }}%)</span><span>৳{{ number_format($vat_amount, 2) }}</span>
-        </div>
+     <div class="rapp-summary-card">
+    <div class="rapp-summary-title">Order Summary</div>
+    <div class="rapp-summary-row">
+        <span>Subtotal</span><span>৳{{ number_format($subtotal, 0) }}</span>
+    </div>
+    <div class="rapp-summary-row">
+        <span>Tax ({{ $vat_rate }}%)</span><span>৳{{ number_format($vat_amount, 0) }}</span>
+    </div>
 
-        {{-- সার্ভিস চার্জ যদি থাকে তবেই দেখাবে --}}
-        @if($service_charge_rate > 0)
-        <div class="rapp-summary-row">
-          <span>Service Charge ({{ $service_charge_rate }}%)</span><span>৳{{ number_format($service_amount, 2) }}</span>
-        </div>
-        @endif
+    @if($service_charge_rate > 0)
+    <div class="rapp-summary-row">
+        <span>Service Charge ({{ $service_charge_rate }}%)</span><span>৳{{ number_format($service_amount, 0) }}</span>
+    </div>
+    @endif
 
-        <div class="rapp-summary-row grand">
-          <span>Total</span><span>৳{{ number_format($grand_total, 2) }}</span>
-        </div>
-      </div>
+    <div class="rapp-summary-row grand">
+        <span>Total</span><span>৳{{ number_format($grand_total, 0) }}</span>
+    </div>
+</div>
 
       <div class="rapp-note-card">
         <div class="rapp-note-label"><i class="bi bi-chat-left-text"></i> Special Instructions</div>

@@ -57,9 +57,9 @@
             </div>
             <div class="rapp-olist-item-info">
               <div class="rapp-olist-item-name">{{ $item->product_name }}</div>
-              <div class="rapp-olist-item-sub">x{{ $item->quantity }} &nbsp;·&nbsp; {{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($item->price, 2) }} each</div>
+              <div class="rapp-olist-item-sub">x{{ $item->quantity }} &nbsp;·&nbsp; {{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($item->price, 0) }} each</div>
             </div>
-            <div class="rapp-olist-item-line">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($item->subtotal, 2) }}</div>
+            <div class="rapp-olist-item-line">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($item->subtotal, 0) }}</div>
           </div>
           @endforeach
         </div>
@@ -73,16 +73,16 @@
         <div class="rapp-olist-breakdown" style="padding: 12px 15px; border-top: 1px solid #f0f0f0; font-size: 13px; background: #fafafa;">
             <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">Subtotal</span>
-                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->subtotal, 2) }}</span>
+                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->subtotal, 0) }}</span>
             </div>
             <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">VAT</span>
-                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->vat_tax, 2) }}</span>
+                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->vat_tax, 0) }}</span>
             </div>
             @if($order->service_charge > 0)
             <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">Service Charge</span>
-                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->service_charge, 2) }}</span>
+                <span style="font-weight: 500;">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->service_charge, 0) }}</span>
             </div>
             @endif
         </div>
@@ -90,7 +90,7 @@
         <div class="rapp-olist-footer">
           <div>
             <div class="rapp-olist-total-lbl">Total Amount</div>
-            <div class="rapp-olist-total-amt">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->grand_total, 2) }}</div>
+            <div class="rapp-olist-total-amt">{{ $restaurantSettingCurrency ?? '৳' }}{{ number_format($order->grand_total, 0) }}</div>
           </div>
         </div>
 

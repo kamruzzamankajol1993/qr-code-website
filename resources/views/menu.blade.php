@@ -35,7 +35,7 @@
     <div id="menuFoodGrid">
 
       <div id="append-data">
-          @forelse($categories as $cat)
+          @foreach($categories as $cat)
               @if($cat->foodItems->count() > 0)
               <div class="rapp-cat-group-head">
                 <span class="rapp-cat-group-emoji">
@@ -67,11 +67,11 @@
                     <div class="rapp-food-name">{{ $food->name }}</div>
                     <div class="rapp-food-footer">
                       <div class="rapp-food-price">
-                          {{ $restaurantSettingCurrency ?? '৳' }}{{ $food->discount_price > 0 ? $food->discount_price : $food->base_price }}
-                          @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
-                              <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ $food->base_price }}</del>
-                          @endif
-                      </div>
+    {{ $restaurantSettingCurrency ?? '৳' }} {{ number_format($food->discount_price > 0 ? $food->discount_price : $food->base_price, 0) }}
+    @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
+        <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ number_format($food->base_price, 0) }}</del>
+    @endif
+</div>
                       <div class="rapp-food-add-wrap">
                         <button class="rapp-add-btn" type="button">+</button>
                         <div class="rapp-qty-ctrl">
@@ -86,12 +86,16 @@
                 @endforeach
               </div>
               @endif
-          @empty
-          <div class="px-3 py-5 w-100 text-center text-muted">
-              <p>No food items found right now.</p>
-          </div>
-          @endforelse
-      </div> <div class="ajax-load text-center" style="display:none; padding: 20px 0;">
+          @endforeach
+      </div>
+
+      @if($categories->isEmpty() && request()->get('page', 1) == 1)
+      <div class="px-3 py-5 w-100 text-center text-muted">
+          <p>No food items found right now.</p>
+      </div>
+      @endif
+
+      <div class="ajax-load text-center" style="display:none; padding: 20px 0;">
           <div class="spinner-border text-success spinner-border-sm" role="status"></div>
           <span style="font-size: 13px; color: #777; margin-left: 5px;">Loading more...</span>
       </div>

@@ -48,7 +48,7 @@
       </div>
 
       <div class="rapp-food-grid" id="append-food-data">
-        @forelse($foodItems as $food)
+        @foreach($foodItems as $food)
         <div class="rapp-food-card" data-food-id="{{ $food->id }}" data-cat-id="{{ $category->id }}">
           <div class="rapp-food-img">
             @if($food->main_image)
@@ -65,11 +65,11 @@
             <div class="rapp-food-name">{{ $food->name }}</div>
             <div class="rapp-food-footer">
               <div class="rapp-food-price">
-                  {{ $restaurantSettingCurrency ?? '৳' }}{{ $food->discount_price > 0 ? $food->discount_price : $food->base_price }}
-                  @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
-                      <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ $food->base_price }}</del>
-                  @endif
-              </div>
+    {{ $restaurantSettingCurrency ?? '৳' }} {{ number_format($food->discount_price > 0 ? $food->discount_price : $food->base_price, 0) }}
+    @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
+        <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ number_format($food->base_price, 0) }}</del>
+    @endif
+</div>
               <div class="rapp-food-add-wrap">
                 <button class="rapp-add-btn" type="button">+</button>
                 <div class="rapp-qty-ctrl">
@@ -81,12 +81,14 @@
             </div>
           </div>
         </div>
-        @empty
-        <div class="px-3 w-100 text-center text-muted">
-            <p>No food items found in this category right now.</p>
-        </div>
-        @endforelse
+        @endforeach
       </div>
+
+      @if($foodItems->isEmpty() && request()->get('page', 1) == 1)
+      <div class="px-3 w-100 text-center text-muted">
+          <p>No food items found in this category right now.</p>
+      </div>
+      @endif
 
       <div class="ajax-load text-center" style="display:none; padding: 20px 0;">
           <div class="spinner-border text-success spinner-border-sm" role="status"></div>

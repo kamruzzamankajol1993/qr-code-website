@@ -41,7 +41,7 @@
 
     <div class="d-flex flex-wrap gap-2 px-3 pt-3">
       <div class="rapp-info-chip"><i class="bi bi-clock-fill"></i> Open 11am – 11pm</div>
-      <div class="rapp-info-chip"><i class="bi bi-geo-alt-fill"></i> Riverside, Nature Park</div>
+      <div class="rapp-info-chip"><i class="bi bi-geo-alt-fill"></i> {{ $restaurantSettingAddress }}</div>
       <div class="rapp-info-chip"><i class="bi bi-star-fill"></i> 4.8 Rating</div>
     </div>
 
@@ -95,12 +95,12 @@
           <div class="rapp-food-body">
             <div class="rapp-food-name">{{ $food->name }}</div>
             <div class="rapp-food-footer">
-              <div class="rapp-food-price">
-                  {{ $restaurantSettingCurrency ?? '৳' }} {{ $food->discount_price > 0 ? $food->discount_price : $food->base_price }}
-                  @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
-                      <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ $food->base_price }}</del>
-                  @endif
-              </div>
+             <div class="rapp-food-price">
+    {{ $restaurantSettingCurrency ?? '৳' }} {{ number_format($food->discount_price > 0 ? $food->discount_price : $food->base_price, 0) }}
+    @if($food->discount_price > 0 && $food->discount_price < $food->base_price)
+        <del style="font-size: 11px; color: #999; margin-left: 5px;">{{ number_format($food->base_price, 0) }}</del>
+    @endif
+</div>
               <div class="rapp-food-add-wrap">
                 <button class="rapp-add-btn" type="button">+</button>
                 <div class="rapp-qty-ctrl">

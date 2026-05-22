@@ -96,6 +96,10 @@
 </div>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<!-- SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
 <script>
     // AJAX CSRF Token Setup
     $.ajaxSetup({
@@ -105,42 +109,50 @@
     // Current Table ID
     const currentTableId = "{{ $table_id ?? '' }}";
 
-    // 1. Add to Cart (From Home/Menu/Category Pages)
+    function showSweetAlert(icon, title, message) {
+        Swal.fire({
+            icon: icon,
+            title: title,
+            text: message,
+            confirmButtonText: 'OK'
+        });
+    }
+
+    // 1. Add to Cart
     $(document).on('click', '.rapp-add-btn', function() {
         let card = $(this).closest('.rapp-food-card');
         let foodId = card.data('food-id');
 
-        if(!foodId) return alert('Food ID missing! Please add data-food-id to the card.');
+        if(!foodId) {
+            showSweetAlert('error', 'Food ID Missing', 'Please add data-food-id to the card.');
+            return;
+        }
 
-        // Disable button temporarily to prevent multiple clicks
         let btn = $(this);
         btn.prop('disabled', true).html('...');
 
         $.post("{{ url('/add-to-cart') }}", { table_id: currentTableId, food_id: foodId }, function(res) {
             btn.prop('disabled', false).html('+');
+
             if(res.status === 'success') {
-               // আগের কোড:
-// $('.rapp-cart-badge').text(res.cart_count);
-// $('.rapp-nav-badge').text(res.cart_count);
+                $('.rapp-cart-badge').text(res.cart_count).show();
+                $('.rapp-nav-badge').text(res.cart_count).show();
 
-// নতুন আপডেট করা কোড:
-$('.rapp-cart-badge').text(res.cart_count).show();
-$('.rapp-nav-badge').text(res.cart_count).show();
-
-                // Show Success Toast
                 $('#rappToast .rapp-toast-icon').text('🛒');
                 $('#rappToast .rapp-toast-title').text('Added to Cart');
                 $('#rappToast .rapp-toast-sub').text('Item successfully added.');
                 $('#rappToast').addClass('show');
                 setTimeout(() => $('#rappToast').removeClass('show'), 3000);
+            } else {
+                showSweetAlert('error', 'Failed', res.message || 'Failed to add item.');
             }
         }).fail(function() {
             btn.prop('disabled', false).html('+');
-            alert('Failed to add item. Please try again.');
+            showSweetAlert('error', 'Failed', 'Failed to add item. Please try again.');
         });
     });
 
-    // 2. Cart Page: Update Quantity (+ / -)
+    // 2. Cart Page: Update Quantity
     $(document).on('click', '.update-qty-btn', function() {
         let foodId = $(this).data('id');
         let action = $(this).data('action');
@@ -148,12 +160,20 @@ $('.rapp-nav-badge').text(res.cart_count).show();
         let btn = $(this);
         btn.prop('disabled', true);
 
-        $.post("{{ url('/update-cart-qty') }}", { table_id: currentTableId, food_id: foodId, action: action }, function(res) {
+        $.post("{{ url('/update-cart-qty') }}", {
+            table_id: currentTableId,
+            food_id: foodId,
+            action: action
+        }, function(res) {
             if(res.status === 'success') {
-                location.reload(); // Reload to update totals perfectly
+                location.reload();
+            } else {
+                btn.prop('disabled', false);
+                showSweetAlert('error', 'Failed', res.message || 'Quantity update failed.');
             }
         }).fail(function() {
             btn.prop('disabled', false);
+            showSweetAlert('error', 'Failed', 'Quantity update failed. Please try again.');
         });
     });
 
@@ -164,41 +184,69 @@ $('.rapp-nav-badge').text(res.cart_count).show();
 
         btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Placing Order...');
 
-        $.post("{{ url('/checkout-web') }}", { table_id: currentTableId, notes: notes }, function(res) {
+        $.post("{{ url('/checkout-web') }}", {
+            table_id: currentTableId,
+            notes: notes
+        }, function(res) {
             if(res.status === 'success') {
-                window.location.href = "{{ url('/order_page') }}/" + currentTableId;
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Order Placed',
+                    text: res.message || 'Your order has been placed successfully.',
+                    confirmButtonText: 'OK'
+                }).then(function() {
+                    window.location.href = "{{ url('/order_page') }}/" + currentTableId;
+                });
             } else {
-                alert(res.message);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Order Not Submitted',
+                    text: res.message || 'Order could not be submitted.',
+                    confirmButtonText: 'OK'
+                });
+
                 btn.prop('disabled', false).html('<i class="bi bi-check-circle-fill"></i> Place Order');
             }
         }).fail(function() {
-            alert('Something went wrong. Please try again.');
+            Swal.fire({
+                icon: 'error',
+                title: 'Something went wrong',
+                text: 'Please try again.',
+                confirmButtonText: 'OK'
+            });
+
             btn.prop('disabled', false).html('<i class="bi bi-check-circle-fill"></i> Place Order');
         });
     });
 
-    // 4. Call Waiter (From anywhere in the app)
+    // 4. Call Waiter
     $(document).on('click', '.rapp-waiter-fab, #btnCallWaiter, #btnCallWaiterGlobal', function() {
         let btn = $(this);
         let originalHtml = btn.html();
 
         btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ...');
 
-        $.post("{{ url('/call-waiter') }}", { table_id: currentTableId }, function(res) {
+        $.post("{{ url('/call-waiter') }}", {
+            table_id: currentTableId
+        }, function(res) {
             btn.prop('disabled', false).html(originalHtml);
+
             if(res.status === 'success') {
                 $('#rappToast .rapp-toast-icon').text('🔔');
                 $('#rappToast .rapp-toast-title').text('Waiter Notified!');
                 $('#rappToast .rapp-toast-sub').text('Your waiter will be with you shortly.');
                 $('#rappToast').addClass('show');
                 setTimeout(() => $('#rappToast').removeClass('show'), 4000);
+            } else {
+                showSweetAlert('error', 'Failed', res.message || 'Failed to call waiter.');
             }
         }).fail(function() {
             btn.prop('disabled', false).html(originalHtml);
-            alert('Failed to call waiter. Check your connection.');
+            showSweetAlert('error', 'Failed', 'Failed to call waiter. Check your connection.');
         });
     });
 </script>
+
 @yield('script')
 </body>
 </html>
