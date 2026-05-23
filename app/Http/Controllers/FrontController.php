@@ -114,8 +114,8 @@ class FrontController extends Controller
         $pendingOrQrOrder = Order::where('table_id', $decoded_id)
             ->where(function ($query) {
                 $query->whereRaw(
-                    "REPLACE(REPLACE(LOWER(TRIM(status)), '-', '_'), ' ', '_') IN (?, ?, ?)",
-                    ['pending', 'qr', 'qr_pending']
+                    "REPLACE(REPLACE(LOWER(TRIM(status)), '-', '_'), ' ', '_') IN (?, ?, ?, ?, ?)",
+                    ['pending', 'qr', 'qr_pending', 'qr_hold', 'hold']
                 );
             })
             ->lockForUpdate()
