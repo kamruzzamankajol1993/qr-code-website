@@ -25,8 +25,7 @@ class FrontController extends Controller
         $featuredFoods = FoodItem::where('is_available', 1)
                                  ->where('is_featured', 1)
                                  ->orderBy('id', 'desc')
-                                 ->take(12)
-                                 ->get();
+                                 ->paginate(12);
 
         return view('index', [
             'table_id' => $table_id,

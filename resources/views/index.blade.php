@@ -81,7 +81,7 @@
       <div class="rapp-section-head d-flex align-items-start justify-content-between px-3 pb-2">
         <h3 class="rapp-section-title">🌟 Popular Items</h3>
       </div>
-      <div class="rapp-food-grid">
+      <div class="rapp-food-grid" id="featuredFoodsGrid" data-next-page="{{ $featuredFoods->nextPageUrl() }}">
         @forelse($featuredFoods as $food)
         <div class="rapp-food-card" data-food-id="{{ $food->id }}" data-cat-id="{{ $food->food_category_id }}">
           <div class="rapp-food-img">
@@ -124,4 +124,78 @@
 @endsection
 
 @section('script')
+<script>
+(function() {
+    const featuredFoodsGrid = document.getElementById('featuredFoodsGrid');
+
+    if (!featuredFoodsGrid) {
+        return;
+    }
+
+    let nextPageUrl = featuredFoodsGrid.dataset.nextPage || null;
+    let isLoading = false;
+
+    async function loadMoreFeaturedFoods() {
+        if (isLoading || !nextPageUrl) {
+            return;
+        }
+
+        isLoading = true;
+
+        try {
+            const response = await fetch(nextPageUrl, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to load featured foods.');
+            }
+
+            const html = await response.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const nextGrid = doc.getElementById('featuredFoodsGrid');
+
+            if (!nextGrid) {
+                nextPageUrl = null;
+                return;
+            }
+
+            nextGrid.querySelectorAll('.rapp-food-card').forEach(function(card) {
+                featuredFoodsGrid.appendChild(card);
+            });
+
+            nextPageUrl = nextGrid.dataset.nextPage || null;
+            featuredFoodsGrid.dataset.nextPage = nextPageUrl || '';
+
+            if (nextPageUrl) {
+                requestAnimationFrame(handleFeaturedFoodsScroll);
+            }
+        } catch (error) {
+            nextPageUrl = null;
+            featuredFoodsGrid.dataset.nextPage = '';
+            console.error(error);
+        } finally {
+            isLoading = false;
+        }
+    }
+
+    function handleFeaturedFoodsScroll() {
+        if (!nextPageUrl || isLoading) {
+            return;
+        }
+
+        const scrollBottom = window.innerHeight + window.scrollY;
+        const triggerPoint = document.documentElement.scrollHeight - 300;
+
+        if (scrollBottom >= triggerPoint) {
+            loadMoreFeaturedFoods();
+        }
+    }
+
+    window.addEventListener('scroll', handleFeaturedFoodsScroll, { passive: true });
+    handleFeaturedFoodsScroll();
+})();
+</script>
 @endsection
