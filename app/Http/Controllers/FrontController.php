@@ -167,6 +167,9 @@ class FrontController extends Controller
             ]);
         });
 
+        // withoutEvents() skips the Order creating hook, so ensure the public feedback token here.
+        $order->ensureFeedbackToken();
+
         foreach ($cart as $item) {
             DB::table('order_details')->insert([
                 'order_id'     => $order->id,
@@ -265,7 +268,101 @@ class FrontController extends Controller
                     ->orderBy('id', 'desc')
                     ->get();
 
+        $orders->each(function ($order) {
+            $order->ensureFeedbackToken();
+        });
+
         return view('order', compact('table_id', 'decoded_id', 'orders'));
+    }
+
+    public function feedbackForm($token)
+    {
+        // Resolve the feedback page by order token. We may load the Waiter model,
+        // but we intentionally never load App\Models\User here because this QR
+        // website does not require Spatie permissions for the public feedback flow.
+        $order = Order::with('waiter')
+            ->where('feedback_token', $token)
+            ->firstOrFail();
+
+        // Prefer the waiter name assigned to the order. If no waiter is assigned,
+        // read the creator name directly from the users table (no User model load).
+        $serverName = optional($order->waiter)->name;
+
+        if (blank($serverName) && !empty($order->user_id)) {
+            $serverName = DB::table('users')
+                ->where('id', $order->user_id)
+                ->value('name');
+        }
+
+        $existingFeedback = Review::where('order_id', $order->id)->first();
+        $feedbackSubmitted = $existingFeedback
+            && !is_null($existingFeedback->overall_experience_rating);
+
+        return view('feedback', compact('order', 'feedbackSubmitted', 'serverName'));
+    }
+
+    public function submitFeedback(Request $request, $token)
+    {
+        // Resolve the secure public token to one order, then save only by order_id.
+        $order = Order::where('feedback_token', $token)->firstOrFail();
+
+        $existingFeedback = Review::where('order_id', $order->id)->first();
+        if ($existingFeedback && !is_null($existingFeedback->overall_experience_rating)) {
+            return redirect()->route('feedback.form', ['token' => $token])
+                ->with('feedback_info', 'Feedback for this order has already been submitted.');
+        }
+
+        $validated = $request->validate([
+            'server_name'               => 'nullable|string|max:255',
+            'food_rating'               => 'required|integer|between:1,4',
+            'service_rating'            => 'required|integer|between:1,4',
+            'cleanliness_rating'        => 'required|integer|between:1,4',
+            'atmosphere_rating'         => 'required|integer|between:1,4',
+            'value_rating'              => 'required|integer|between:1,4',
+            'overall_experience_rating' => 'required|integer|between:1,4',
+            'comment'                   => 'nullable|string|max:2000',
+            'heard_from'                => 'nullable|array',
+            'heard_from.*'              => 'in:family_friends,social_media,passing_by',
+            'guest_name'                => 'nullable|string|max:255',
+            'guest_email'               => 'nullable|email|max:255',
+            'guest_phone'               => 'nullable|string|max:30',
+        ]);
+
+        $ratingLabels = [1 => 'Poor', 2 => 'Fair', 3 => 'Good', 4 => 'Great'];
+        $summaryParts = [
+            'Food: ' . $ratingLabels[$validated['food_rating']],
+            'Service: ' . $ratingLabels[$validated['service_rating']],
+            'Cleanliness: ' . $ratingLabels[$validated['cleanliness_rating']],
+            'Atmosphere: ' . $ratingLabels[$validated['atmosphere_rating']],
+            'Value: ' . $ratingLabels[$validated['value_rating']],
+            'Overall Experience: ' . $ratingLabels[$validated['overall_experience_rating']],
+        ];
+
+        if (!empty($validated['server_name'])) {
+            $summaryParts[] = 'Server: ' . $validated['server_name'];
+        }
+
+        Review::updateOrCreate(
+            ['order_id' => $order->id],
+            [
+                'rating'                    => $validated['overall_experience_rating'],
+                'food_rating'               => $validated['food_rating'],
+                'service_rating'            => $validated['service_rating'],
+                'cleanliness_rating'        => $validated['cleanliness_rating'],
+                'atmosphere_rating'         => $validated['atmosphere_rating'],
+                'value_rating'              => $validated['value_rating'],
+                'overall_experience_rating' => $validated['overall_experience_rating'],
+                'review'                    => implode(' | ', $summaryParts),
+                'comment'                   => $validated['comment'] ?? null,
+                'heard_from'                => json_encode(array_values($validated['heard_from'] ?? [])),
+                'guest_name'                => $validated['guest_name'] ?? null,
+                'guest_email'               => $validated['guest_email'] ?? null,
+                'guest_phone'               => $validated['guest_phone'] ?? null,
+            ]
+        );
+
+        return redirect()->route('feedback.form', ['token' => $token])
+            ->with('feedback_success', 'Thank you for your time and input. We hope to see you soon again!');
     }
 
     public function callWaiter(Request $request)

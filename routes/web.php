@@ -13,6 +13,9 @@ Route::post('/submit-review', [App\Http\Controllers\FrontController::class, 'sub
 Route::get('/menu_page/{table_id}', [FrontController::class, 'menu']);
 Route::get('/cart_page/{table_id}', [FrontController::class, 'cart']);
 Route::get('/order_page/{table_id}', [FrontController::class, 'order']);
+
+Route::get('/home_page/feedback/{token}', [FrontController::class, 'feedbackForm'])->name('feedback.form');
+Route::post('/feedback/{token}', [FrontController::class, 'submitFeedback'])->name('feedback.submit');
 Route::get('/category_wise_products/{category_id}/{table_id}', [FrontController::class, 'categoryWiseProducts']);
 
 Route::post('/add-to-cart', [FrontController::class, 'addToCart']);

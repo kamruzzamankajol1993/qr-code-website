@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Order extends Model
 {
@@ -17,6 +18,10 @@ class Order extends Model
         parent::boot();
 
         static::creating(function ($order) {
+            if (empty($order->feedback_token)) {
+                $order->feedback_token = Str::random(48);
+            }
+
             // ডাটাবেজ থেকে ইনভয়েস সেটিং নিয়ে আসা
             $invoiceSetting = \App\Models\InvoiceSetting::first();
 
@@ -75,4 +80,17 @@ class Order extends Model
     {
         return $this->hasOne(Review::class);
     }
+    public function ensureFeedbackToken(): string
+    {
+        if (empty($this->feedback_token)) {
+            do {
+                $token = Str::random(48);
+            } while (self::where('feedback_token', $token)->exists());
+
+            $this->forceFill(['feedback_token' => $token])->saveQuietly();
+        }
+
+        return (string) $this->feedback_token;
+    }
+
 }

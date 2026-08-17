@@ -39,11 +39,11 @@
       </div>
     </section>
 
-    <div class="d-flex flex-wrap gap-2 px-3 pt-3">
+    {{-- <div class="d-flex flex-wrap gap-2 px-3 pt-3">
       <div class="rapp-info-chip"><i class="bi bi-clock-fill"></i> Open 11am – 11pm</div>
       <div class="rapp-info-chip"><i class="bi bi-geo-alt-fill"></i> {{ $restaurantSettingAddress }}</div>
       <div class="rapp-info-chip"><i class="bi bi-star-fill"></i> 4.8 Rating</div>
-    </div>
+    </div> --}}
 
     <div class="rapp-nature-banner mx-3 mt-3">
       <div class="rapp-banner-icon">🌾</div>
